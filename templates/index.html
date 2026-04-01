@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rolladen · PDF Extractor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg:      #0d0f0e;
+      --surface: #141614;
+      --panel:   #1a1d1a;
+      --border:  #2a2f2a;
+      --accent:  #b5f542;
+      --accent2: #42f5c8;
+      --text:    #e8ede8;
+      --muted:   #6b7d6b;
+      --danger:  #f55a42;
+      --warn:    #f5c842;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      font-size: 14px;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* ── GRID BACKGROUND ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(181,245,66,.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(181,245,66,.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── LAYOUT ── */
+    .app {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+
+    /* ── HEADER ── */
+    header {
+      padding: 24px 40px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      background: var(--surface);
+    }
+
+    .logo-mark {
+      width: 40px; height: 40px;
+      background: var(--accent);
+      display: grid;
+      place-items: center;
+      clip-path: polygon(0 20%, 100% 0, 100% 80%, 0 100%);
+    }
+    .logo-mark span {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      font-weight: 500;
+      color: #000;
+      letter-spacing: -0.5px;
+    }
+
+    header h1 {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+    header h1 span { color: var(--accent); }
+
+    .header-tag {
+      margin-left: auto;
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 20px;
+    }
+
+    /* ── MAIN CONTENT ── */
+    main {
+      padding: 40px;
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; padding: 20px; }
+      header { padding: 16px 20px; }
+    }
+
+    /* ── PANELS ── */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .panel-header .step {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      color: #000;
+      background: var(--accent);
+      width: 20px; height: 20px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-weight: 500;
+    }
+    .panel-header .step.blue { background: var(--accent2); }
+    .panel-header .step.yellow { background: var(--warn); }
+
+    .panel-header h2 {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .panel-body { padding: 20px; }
+
+    /* ── DROP ZONE ── */
+    #dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 6px;
+      padding: 40px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all .2s ease;
+      position: relative;
+    }
+    #dropzone:hover, #dropzone.drag-over {
+      border-color: var(--accent);
+      background: rgba(181,245,66,.04);
+    }
+    #dropzone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .dz-icon {
+      font-size: 36px;
+      margin-bottom: 12px;
+      display: block;
+    }
+    .dz-title {
+      font-weight: 700;
+      font-size: 15px;
+      margin-bottom: 6px;
+    }
+    .dz-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .dz-file-name {
+      margin-top: 14px;
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      color: var(--accent);
+      display: none;
+    }
+
+    /* ── PROCESS BUTTON ── */
+    #processBtn {
+      width: 100%;
+      margin-top: 16px;
+      padding: 14px;
+      background: var(--accent);
+      color: #000;
+      font-family: 'Syne', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all .15s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    #processBtn:hover:not(:disabled) { background: #c8ff50; }
+    #processBtn:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* ── STATUS MESSAGES ── */
+    .status {
+      margin-top: 14px;
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-family: 'DM Mono', monospace;
+      display: none;
+    }
+    .status.info    { background: rgba(66,245,200,.08); border: 1px solid var(--accent2); color: var(--accent2); }
+    .status.success { background: rgba(181,245,66,.08); border: 1px solid var(--accent);  color: var(--accent); }
+    .status.error   { background: rgba(245,90,66,.08);  border: 1px solid var(--danger);  color: var(--danger); }
+
+    /* ── SPINNER ── */
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(0,0,0,.2);
+      border-top-color: #000;
+      border-radius: 50%;
+      animation: spin .6s linear infinite;
+      display: none;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── STATS ROW ── */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 16px;
+    }
+    .stat {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      text-align: center;
+    }
+    .stat-value {
+      font-family: 'DM Mono', monospace;
+      font-size: 20px;
+      font-weight: 500;
+      color: var(--accent);
+    }
+    .stat-label {
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    /* ── DOWNLOAD BUTTON ── */
+    #downloadBtn {
+      width: 100%;
+      margin-top: 16px;
+      padding: 12px;
+      background: transparent;
+      color: var(--accent2);
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      border: 1px solid var(--accent2);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all .15s ease;
+      display: none;
+    }
+    #downloadBtn:hover { background: rgba(66,245,200,.08); }
+
+    /* ── RESULTS PANEL ── */
+    .results-panel { display: none; }
+    .results-panel.visible { display: block; }
+
+    /* ── TABS ── */
+    .tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .tab {
+      padding: 14px 20px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      cursor: pointer;
+      color: var(--muted);
+      border-bottom: 2px solid transparent;
+      transition: all .15s;
+      user-select: none;
+    }
+    .tab.active {
+      color: var(--text);
+      border-bottom-color: var(--accent);
+    }
+    .tab:hover:not(.active) { color: var(--text); }
+
+    .tab-content { display: none; padding: 20px; }
+    .tab-content.active { display: block; }
+
+    /* ── DATA TABLE ── */
+    .data-table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      margin-bottom: 20px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+    }
+    thead tr { background: var(--panel); }
+    th {
+      padding: 10px 14px;
+      text-align: left;
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--muted);
+      white-space: nowrap;
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(181,245,66,.03); }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 600;
+    }
+    .badge-green  { background: rgba(181,245,66,.15); color: var(--accent); }
+    .badge-cyan   { background: rgba(66,245,200,.15); color: var(--accent2); }
+    .badge-yellow { background: rgba(245,200,66,.15); color: var(--warn); }
+    .badge-red    { background: rgba(245,90,66,.15);  color: var(--danger); }
+
+    /* ── JSON VIEW ── */
+    pre {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 16px;
+      overflow-x: auto;
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      line-height: 1.7;
+      color: var(--text);
+      max-height: 600px;
+    }
+
+    /* ── TXT PREVIEW ── */
+    .txt-preview {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 16px;
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      line-height: 1.8;
+      overflow-x: auto;
+      max-height: 600px;
+      white-space: pre;
+      color: var(--text);
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo-mark"><span>RL</span></div>
+    <h1>Rolladen <span>Extractor</span></h1>
+    <div class="header-tag">AI-Powered · PDF → Mapped TXT</div>
+  </header>
+
+  <!-- MAIN -->
+  <main>
+
+    <!-- LEFT: UPLOAD PANEL -->
+    <div>
+      <div class="panel">
+        <div class="panel-header">
+          <div class="step">1</div>
+          <h2>Upload PDF</h2>
+        </div>
+        <div class="panel-body">
+          <div id="dropzone">
+            <input type="file" id="fileInput" accept=".pdf" />
+            <span class="dz-icon">📄</span>
+            <div class="dz-title">Drop your PDF here</div>
+            <div class="dz-sub">or click to browse</div>
+            <div class="dz-file-name" id="fileName"></div>
+          </div>
+
+          <button id="processBtn" disabled>
+            <div class="spinner" id="spinner"></div>
+            <span id="btnText">⚡ Extract &amp; Map</span>
+          </button>
+
+          <div class="status info"    id="statusInfo"></div>
+          <div class="status success" id="statusOk"></div>
+          <div class="status error"   id="statusErr"></div>
+        </div>
+      </div>
+
+      <!-- STATS (shown after processing) -->
+      <div id="statsWrap" style="display:none; margin-top:16px;">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="step blue">2</div>
+            <h2>Summary</h2>
+          </div>
+          <div class="panel-body">
+            <div class="stats">
+              <div class="stat">
+                <div class="stat-value" id="statPositions">—</div>
+                <div class="stat-label">Positions</div>
+              </div>
+              <div class="stat">
+                <div class="stat-value" id="statTotal">—</div>
+                <div class="stat-label">Total Stück</div>
+              </div>
+              <div class="stat">
+                <div class="stat-value" id="statColor">—</div>
+                <div class="stat-label">Colour</div>
+              </div>
+            </div>
+            <button id="downloadBtn">⬇ Download Mapped TXT</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: RESULTS PANEL -->
+    <div class="panel results-panel" id="resultsPanel">
+      <div class="tabs">
+        <div class="tab active" data-tab="extracted">Extracted Data</div>
+        <div class="tab" data-tab="mapped">Mapped Output</div>
+        <div class="tab" data-tab="json">JSON</div>
+        <div class="tab" data-tab="txt">TXT Preview</div>
+      </div>
+
+      <!-- TAB: EXTRACTED -->
+      <div class="tab-content active" id="tab-extracted">
+        <div class="section-label">Header Fields</div>
+        <div class="data-table-wrap">
+          <table id="extractedHeaderTable">
+            <thead><tr><th>Field</th><th>Value</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="section-label" style="margin-top:20px;">Position Rows</div>
+        <div class="data-table-wrap">
+          <table id="extractedPosTable">
+            <thead>
+              <tr>
+                <th>Pos</th><th>Breite</th><th>Höhe</th>
+                <th>L</th><th>R</th><th>Antrieb</th><th>Bemerkung</th><th>Stück</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB: MAPPED -->
+      <div class="tab-content" id="tab-mapped">
+        <div class="section-label">Mapped Header (11 columns)</div>
+        <div class="data-table-wrap">
+          <table id="mappedHeaderTable">
+            <thead><tr><th>Column</th><th>Key</th><th>Mapped Value</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="section-label" style="margin-top:20px;">Mapped Positions (10 columns each)</div>
+        <div class="data-table-wrap">
+          <table id="mappedPosTable">
+            <thead>
+              <tr>
+                <th>#</th><th>Line</th><th>Stück</th><th>Breite</th><th>Höhe</th>
+                <th>L</th><th>R</th><th>Antrieb</th><th>POS</th><th>Bemerkung</th><th>Bem#</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB: JSON -->
+      <div class="tab-content" id="tab-json">
+        <div class="section-label">Full JSON (Extracted + Mapped)</div>
+        <pre id="jsonView"></pre>
+      </div>
+
+      <!-- TAB: TXT PREVIEW -->
+      <div class="tab-content" id="tab-txt">
+        <div class="section-label">TXT Output Preview (tab-separated)</div>
+        <div class="txt-preview" id="txtPreview"></div>
+      </div>
+
+    </div><!-- /results panel -->
+
+  </main>
+</div>
+
+<script>
+  let currentData = null;
+  let currentFilename = null;
+
+  // ─── FILE INPUT ─────────────────────────────────────────────────────────────
+  const fileInput  = document.getElementById('fileInput');
+  const dropzone   = document.getElementById('dropzone');
+  const fileName   = document.getElementById('fileName');
+  const processBtn = document.getElementById('processBtn');
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) onFileSelected(fileInput.files[0]);
+  });
+
+  dropzone.addEventListener('dragover', e => {
+    e.preventDefault();
+    dropzone.classList.add('drag-over');
+  });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+  dropzone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropzone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file && file.name.endsWith('.pdf')) onFileSelected(file);
+    else showStatus('error', 'Please drop a PDF file.');
+  });
+
+  function onFileSelected(file) {
+    currentFilename = file.name;
+    fileName.textContent = '📎 ' + file.name;
+    fileName.style.display = 'block';
+    processBtn.disabled = false;
+    clearStatuses();
+    // Assign file to input for FormData
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    fileInput.files = dt.files;
+  }
+
+  // ─── PROCESS ────────────────────────────────────────────────────────────────
+  processBtn.addEventListener('click', async () => {
+    if (!fileInput.files[0]) return;
+
+    const formData = new FormData();
+    formData.append('file', fileInput.files[0]);
+
+    setLoading(true);
+    showStatus('info', '⏳ Sending PDF to Claude AI for extraction…');
+    document.getElementById('resultsPanel').classList.remove('visible');
+    document.getElementById('statsWrap').style.display = 'none';
+
+    try {
+      const res = await fetch('/process', { method: 'POST', body: formData });
+      const data = await res.json();
+
+      if (!res.ok || data.error) {
+        throw new Error(data.error || 'Unknown server error');
+      }
+
+      currentData = data;
+      renderAll(data);
+      showStatus('success', `✅ Extracted ${data.extracted.positions.length} positions and mapped to TXT.`);
+      document.getElementById('resultsPanel').classList.add('visible');
+      document.getElementById('statsWrap').style.display = 'block';
+
+    } catch (err) {
+      showStatus('error', '❌ ' + err.message);
+    } finally {
+      setLoading(false);
+    }
+  });
+
+  // ─── DOWNLOAD ───────────────────────────────────────────────────────────────
+  document.getElementById('downloadBtn').addEventListener('click', async () => {
+    if (!currentData) return;
+    const res = await fetch('/download', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        txt_content: currentData.txt_content,
+        filename: currentFilename
+      })
+    });
+    const blob = await res.blob();
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href     = url;
+    a.download = currentFilename.replace('.pdf', '_mapped.txt');
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // ─── TABS ───────────────────────────────────────────────────────────────────
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+    });
+  });
+
+  // ─── RENDER ─────────────────────────────────────────────────────────────────
+  function renderAll(data) {
+    renderExtractedHeader(data.extracted.header);
+    renderExtractedPositions(data.extracted.positions);
+    renderMappedHeader(data.mapped.header);
+    renderMappedPositions(data.mapped.positions);
+    renderJSON(data);
+    renderTXT(data.txt_content);
+    renderStats(data);
+  }
+
+  function renderExtractedHeader(header) {
+    const tbody = document.querySelector('#extractedHeaderTable tbody');
+    tbody.innerHTML = '';
+    Object.entries(header).forEach(([k, v]) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${k}</td><td>${v}</td>`;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderExtractedPositions(positions) {
+    const tbody = document.querySelector('#extractedPosTable tbody');
+    tbody.innerHTML = '';
+    positions.forEach(p => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${p.pos}</td><td>${p.breite}</td><td>${p.hoehe}</td>
+        <td>${p.l || '—'}</td><td>${p.r || '—'}</td>
+        <td>${p.antrieb}</td><td>${p.bemerkung || '—'}</td><td>${p.stueck}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderMappedHeader(header) {
+    const tbody = document.querySelector('#mappedHeaderTable tbody');
+    tbody.innerHTML = '';
+    Object.entries(header).forEach(([k, v], i) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td><span class="badge badge-cyan">COL ${String(i+1).padStart(2,'0')}</span></td><td>${k}</td><td>${v}</td>`;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderMappedPositions(positions) {
+    const tbody = document.querySelector('#mappedPosTable tbody');
+    tbody.innerHTML = '';
+    positions.forEach((p, i) => {
+      const bemBadge = p.col09_bemerkung === '8'
+        ? `<span class="badge badge-yellow">Notkurbel (8)</span>`
+        : p.col09_bemerkung === 'Rolladenkasten'
+        ? `<span class="badge badge-cyan">Rolladenkasten</span>`
+        : p.col09_bemerkung;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${i+1}</td>
+        <td>${p.col01_line}</td>
+        <td>${p.col02_stueck}</td>
+        <td>${p.col03_breite}</td>
+        <td>${p.col04_hoehe}</td>
+        <td>${p.col05_l}</td>
+        <td>${p.col06_r}</td>
+        <td><span class="badge badge-green">${p.col07_antrieb}</span></td>
+        <td>${p.col08_pos}</td>
+        <td>${bemBadge}</td>
+        <td>${p.col10_bem_number}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderJSON(data) {
+    document.getElementById('jsonView').textContent =
+      JSON.stringify({ extracted: data.extracted, mapped: data.mapped }, null, 2);
+  }
+
+  function renderTXT(txt) {
+    document.getElementById('txtPreview').textContent = txt;
+  }
+
+  function renderStats(data) {
+    document.getElementById('statPositions').textContent = data.extracted.positions.length;
+    document.getElementById('statTotal').textContent     = data.extracted.header.stueck_total;
+    document.getElementById('statColor').textContent     = data.mapped.header.col05_rolladen;
+    document.getElementById('downloadBtn').style.display = 'block';
+  }
+
+  // ─── HELPERS ────────────────────────────────────────────────────────────────
+  function setLoading(on) {
+    processBtn.disabled = on;
+    document.getElementById('spinner').style.display = on ? 'block' : 'none';
+    document.getElementById('btnText').textContent   = on ? 'Processing…' : '⚡ Extract & Map';
+  }
+
+  function clearStatuses() {
+    ['statusInfo','statusOk','statusErr'].forEach(id => {
+      document.getElementById(id).style.display = 'none';
+    });
+  }
+
+  function showStatus(type, msg) {
+    clearStatuses();
+    const map = { info: 'statusInfo', success: 'statusOk', error: 'statusErr' };
+    const el  = document.getElementById(map[type]);
+    el.textContent   = msg;
+    el.style.display = 'block';
+  }
+</script>
+</body>
+</html>

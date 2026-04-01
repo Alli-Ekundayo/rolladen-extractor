@@ -1,0 +1,13 @@
+version: "3.9"
+
+services:
+  rolladen-extractor:
+    image: rolladen-extractor:latest
+    build: .
+    ports:
+      - "5000:5000"
+    env_file:
+      - .env
+    environment:
+      - GEMINI_MODEL=gemini-2.5-flash
+    restart: unless-stopped
